@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Painel Administrativo | NBS</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background-color: #0e0e0e;
+      color: #e4e4e4;
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      color: #eab308;
+      margin-bottom: 30px;
+    }
+
+    #tela-login {
+      background-color: #1a1a1a;
+      padding: 30px;
+      max-width: 400px;
+      margin: 100px auto;
+      text-align: center;
+      border-radius: 12px;
+      box-shadow: 0 0 15px rgba(255, 215, 0, 0.2);
+    }
+
+    #tela-login input {
+      padding: 10px;
+      width: 100%;
+      border-radius: 6px;
+      border: 1px solid #444;
+      margin-bottom: 12px;
+      background: #0e0e0e;
+      color: #fff;
+    }
+
+    #tela-login button {
+      padding: 10px 20px;
+      background-color: #eab308;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    #painel-admin {
+      display: none;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+
+    th, td {
+      padding: 12px;
+      border: 1px solid #333;
+      text-align: left;
+    }
+
+    th {
+      background-color: #1a1a1a;
+      color: #facc15;
+    }
+
+    tr:nth-child(even) {
+      background-color: #1a1a1a;
+    }
+
+    tr:hover {
+      background-color: #222;
+    }
+
+    td button {
+      background: #e63946;
+      border: none;
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    td button:hover {
+      background: #c21830;
+    }
+  </style>
+</head>
+<body>
+
+<div id="tela-login">
+  <h2>Área Restrita</h2>
+  <input type="password" id="senha" placeholder="Digite a senha de acesso">
+  <button onclick="validarSenha()">Entrar</button>
+</div>
+
+<div id="painel-admin">
+  <h1>Agendamentos - NBS Barbershop</h1>
+
+  <div style="margin: 20px 0;">
+    <label for="filtro-data">Filtrar por data:</label>
+    <input type="date" id="filtro-data">
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Profissional</th>
+        <th>Serviço</th>
+        <th>Data</th>
+        <th>Hora</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
+    <tbody id="tabela-agendamentos"></tbody>
+  </table>
+</div>
+
+<!-- 🔐 Script de senha e ações -->
+<script>
+  function validarSenha() {
+    const senha = document.getElementById("senha").value;
+    if (senha === "123456") {
+      document.getElementById("tela-login").style.display = "none";
+      document.getElementById("painel-admin").style.display = "block";
+      carregarAgendamentos();
+    } else {
+      alert("Senha incorreta.");
+    }
+  }
+
+  function excluirAgendamento(id) {
+    if (confirm("Deseja realmente excluir este agendamento?")) {
+      import("https://www.gstatic.com/firebasejs/11.7.3/firebase-firestore.js").then(firebase => {
+        const db = firebase.getFirestore();
+        firebase.deleteDoc(firebase.doc(db, "agendamentos", id)).then(() => {
+          alert("Agendamento excluído com sucesso!");
+          carregarAgendamentos(document.getElementById("filtro-data").value);
+        });
+      });
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const inputFiltro = document.getElementById("filtro-data");
+    if (inputFiltro) {
+      inputFiltro.addEventListener("change", () => {
+        carregarAgendamentos(inputFiltro.value);
+      });
+    }
+  });
+</script>
+
+<!-- 🔗 Firebase e carregamento -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.7.3/firebase-app.js";
+  import {
+    getFirestore,
+    collection,
+    getDocs,
+    deleteDoc,
+    doc,
+    query,
+    where
+  } from "https://www.gstatic.com/firebasejs/11.7.3/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBBFlFs1bXcSmQZZZcmDKX1bWpRuLyEyHk",
+    authDomain: "nbs-barbershop.firebaseapp.com",
+    projectId: "nbs-barbershop",
+    storageBucket: "nbs-barbershop.firebasestorage.app",
+    messagingSenderId: "955918276798",
+    appId: "1:955918276798:web:954b2fce65dd1ee461a6ef"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  async function carregarAgendamentos(dataFiltrada = null) {
+    const tabela = document.getElementById("tabela-agendamentos");
+    tabela.innerHTML = "";
+
+    let agendamentosRef = collection(db, "agendamentos");
+
+    let q = agendamentosRef;
+    if (dataFiltrada) {
+      q = query(agendamentosRef, where("data", "==", dataFiltrada));
+    }
+
+    const snapshot = await getDocs(q);
+    snapshot.forEach((docSnap) => {
+      const agendamento = docSnap.data();
+      const linha = document.createElement("tr");
+
+      linha.innerHTML = `
+        <td>${agendamento.profissional}</td>
+        <td>${agendamento.servico}</td>
+        <td>${agendamento.data}</td>
+        <td>${agendamento.hora}</td>
+        <td><button onclick="excluirAgendamento('${docSnap.id}')">Excluir</button></td>
+      `;
+
+      tabela.appendChild(linha);
+    });
+  }
+</script>
+
+</body>
+</html>
+
